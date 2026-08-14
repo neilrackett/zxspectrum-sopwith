@@ -313,6 +313,7 @@ void    loser(obj_t *ob);
 void    initdisp(void);
 void    swdisp(void);
 void    setattrs(void);
+void    setattrs_title(void);
 void    puttext(uint8_t cx, uint8_t cy, const char *s);
 void    putnum(uint8_t cx, uint8_t cy, int16_t v, uint8_t width);
 

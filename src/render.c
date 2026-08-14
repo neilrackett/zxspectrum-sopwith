@@ -19,9 +19,14 @@
 #include "gfx.h"
 #include "render.h"
 
+/* Attribute byte: FLASH(7) BRIGHT(6) PAPER(5-3) INK(2-0). Paper is black
+   throughout, so these are all just a choice of ink. */
 #define ATTR_BASE   ((uint8_t *)0x5800)
-#define ATTR_PLAY   0x47                /* bright white ink on black paper */
-#define ATTR_STATUS 0x45                /* bright cyan, for the instruments */
+#define ATTR_PLAY   0x47                /* bright white, the play field     */
+#define ATTR_STATUS 0x45                /* bright cyan, the instruments     */
+#define ATTR_TITLE  0x46                /* bright yellow, the name and menu */
+#define ATTR_KEYS   0x45                /* bright cyan, the control list    */
+#define ATTR_CREDIT 0x07                /* plain white reads as grey        */
 
 /* The status bar occupies the bottom three character rows */
 #define ST_ROW0     21
@@ -225,17 +230,53 @@ static void dispstatus(void)
 
 /* --- the frame -------------------------------------------------------- */
 
-void setattrs(void)
+/*
+ * Colour is one attribute per character row, which is all the play field can
+ * use: it scrolls, so a boundary anywhere inside it would have objects walking
+ * across it. The title screen does not scroll and its text sits at known rows,
+ * so it gets a layout of its own rather than inheriting the status bar's band
+ * across whatever happens to be at the bottom.
+ */
+static const uint8_t attr_play[24] = {
+    ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,
+    ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,
+    ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,
+    ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,
+    ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,
+    ATTR_PLAY,   ATTR_STATUS, ATTR_STATUS, ATTR_STATUS
+};
+
+static const uint8_t attr_title[24] = {
+    ATTR_PLAY,   ATTR_TITLE,  ATTR_PLAY,   ATTR_PLAY,  /* name, then the
+                                                          dogfight and rule */
+    ATTR_PLAY,   ATTR_PLAY,   ATTR_KEYS,   ATTR_KEYS,
+    ATTR_KEYS,   ATTR_KEYS,   ATTR_KEYS,   ATTR_KEYS,  /* the control list  */
+    ATTR_TITLE,  ATTR_TITLE,  ATTR_TITLE,  ATTR_TITLE, /* what to press     */
+    ATTR_PLAY,   ATTR_PLAY,   ATTR_CREDIT, ATTR_CREDIT,
+    ATTR_CREDIT, ATTR_CREDIT, ATTR_CREDIT, ATTR_CREDIT /* the small print   */
+};
+
+static void setattr_rows(const uint8_t *rows)
 {
     uint8_t *a = ATTR_BASE;
-    uint16_t i;
+    uint8_t r, c;
 
-    for (i = 0; i < 32 * (24 - 3); i++) {
-        a[i] = ATTR_PLAY;
+    for (r = 0; r < 24; r++) {
+        uint8_t v = rows[r];
+        for (c = 0; c < 32; c++) {
+            *a++ = v;
+        }
     }
-    for (; i < 32 * 24; i++) {
-        a[i] = ATTR_STATUS;
-    }
+}
+
+void setattrs(void)
+{
+    setattr_rows(attr_play);
+}
+
+void setattrs_title(void)
+{
+    setattr_rows(attr_title);
 }
 
 void initdisp(void)

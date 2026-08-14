@@ -28,7 +28,7 @@ static void titlescreen(void)
 {
     uint8_t k;
 
-    setattrs();
+    setattrs_title();
     gfx_clear(0);
 
     puttext(7, 1, "Z X   S O P W I T H");
