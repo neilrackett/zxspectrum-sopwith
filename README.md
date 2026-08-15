@@ -47,7 +47,7 @@ symbol shifted and so cannot be held down alongside anything else.
 A **Kempston joystick** flies and fires, and the keyboard stays live alongside
 it for the four things one button cannot reach. Throttle sits on left and
 right because a throttle is not a direction anyone expects to steer with, and
-up and down are wanted for the stick itself. The button also starts an expert
+up and down are wanted for the stick itself. The button also starts a novice
 game from the title screen, so a stick alone can get you into the air. With no
 interface fitted the port floats, so a reading that could not have come from a
 joystick is thrown away and an unattached machine sees nothing.

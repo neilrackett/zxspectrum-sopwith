@@ -123,8 +123,8 @@ void waitnokey(void)
 
 /*
  * Wait for one of the menu keys and say which. Returns 'N', 'E' or 'C'; the
- * caller decides what those mean. The joystick's button picks the expert
- * game, so a stick alone can start one.
+ * caller decides what those mean. The joystick's button picks the novice
+ * game, so a stick alone can start one, and starts it on the gentler setting.
  */
 uint8_t waitkey(void)
 {
@@ -133,6 +133,6 @@ uint8_t waitkey(void)
         if (down(K_N)) return 'N';
         if (down(K_E)) return 'E';
         if (down(K_C)) return 'C';
-        if (joy_read() & JOY_FIRE) return 'E';
+        if (joy_read() & JOY_FIRE) return 'N';
     }
 }
