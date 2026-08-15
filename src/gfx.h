@@ -19,6 +19,7 @@ void gfx_show(uint16_t offset);
 void gfx_sprite(int16_t sx, int16_t sy, const uint8_t *data, uint16_t rows);
 void gfx_pixel(int16_t sx, int16_t sy);
 void gfx_char(uint16_t cx, uint16_t cy, uint16_t ch);
+void gfx_text(uint16_t cx, uint16_t cy, const char *s);
 void gfx_hline(uint16_t row);
 void gfx_ground(const uint8_t *heights);
 void gfx_border(uint16_t colour);

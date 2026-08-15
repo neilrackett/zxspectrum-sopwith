@@ -30,6 +30,7 @@
         PUBLIC  _gfx_sprite
         PUBLIC  _gfx_pixel
         PUBLIC  _gfx_char
+        PUBLIC  _gfx_text
         PUBLIC  _gfx_hline
         PUBLIC  _gfx_ground
         PUBLIC  _gfx_blitmap
@@ -538,6 +539,81 @@ chr_loop:
         ret
 
 ; ---------------------------------------------------------------------------
+; void gfx_text(uint16_t cx, uint16_t cy, const char *s)
+;
+; A whole string for one screen address. The status bar draws three dozen
+; characters a frame, and gfx_char pays a call, an argument fetch off the
+; stack and a scanline address calculation for every one of them - about four
+; times what the eight stores actually cost. Here that is paid once and a
+; column is one INC L.
+;
+; The eight scanlines of a character row are all inside one cell, so stepping
+; down is a bare INC H; eight of those overshoot the cell, so the high byte is
+; wound back by eight before moving along.
+; ---------------------------------------------------------------------------
+_gfx_text:
+        ld      hl,2
+        add     hl,sp
+        ld      c,(hl)                  ; cx
+        inc     hl
+        inc     hl
+        ld      b,(hl)                  ; cy
+        inc     hl
+        inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)                  ; DE = the string
+        ld      a,c
+        cp      32
+        ret     nc
+        ld      a,b
+        cp      24
+        ret     nc
+        add     a,a
+        add     a,a
+        add     a,a                     ; top scanline of the row
+        call    addr_hl
+        ld      b,0
+        add     hl,bc                   ; plus the column
+        ld      a,32
+        sub     c
+        ld      c,a                     ; columns left before the row ends
+
+txt_char:
+        ld      a,c
+        or      a
+        ret     z
+        ld      a,(de)
+        or      a
+        ret     z                       ; end of string
+        inc     de
+        dec     c
+        push    de
+        push    hl
+        ld      l,a                     ; glyph = FONT + code * 8
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      de,FONT
+        add     hl,de
+        ex      de,hl
+        pop     hl
+        ld      b,8
+txt_row:
+        ld      a,(de)
+        ld      (hl),a
+        inc     de
+        inc     h
+        djnz    txt_row
+        ld      a,h
+        sub     8
+        ld      h,a                     ; back to the top of the cell
+        inc     l                       ; and along one column
+        pop     de
+        jr      txt_char
+
+; ---------------------------------------------------------------------------
 ; void gfx_border(uint16_t colour)
 ; ---------------------------------------------------------------------------
 _gfx_border:
@@ -612,7 +688,6 @@ gnd_mm:
         jr      c,gnd_mm1
         ld      b,a
 gnd_mm1:
-        ld      a,(ix+0)
         cp      c
         jr      nc,gnd_mm2
         ld      c,a
@@ -744,15 +819,19 @@ gnd_full:
         ld      c,a                     ; rows still to fill
         ld      a,(gnd_pat)
         ld      d,a
+        cpl
+        ld      e,a                     ; the dither's two phases, both held
         ;
         ; This is the long loop of the routine - twenty five rows a column,
-        ; thirty two columns - so it is written to leave it alone. Within a
-        ; character cell, down a scanline is a bump of the high byte, so the
-        ; awkward boundary case is worked out once a cell rather than tested
-        ; once a row.
+        ; thirty two columns, and by some way the most bytes it writes. Two
+        ; things keep it short. Within a character cell, down a scanline is a
+        ; bump of the high byte, so the awkward boundary case is worked out
+        ; once a cell rather than tested once a row. And with both dither
+        ; phases in registers a pair of rows is four instructions, so no row
+        ; pays for a rotate or a counter test of its own.
         ;
+        call    down_hl                 ; onto the first row to fill
 gnd_cell:
-        call    down_hl                 ; onto the first row of this run
         ld      a,h
         and     $07
         ld      b,a
@@ -766,19 +845,39 @@ gnd_run:
         ld      a,c
         sub     b
         ld      c,a                     ; rows still to do after this cell
-        dec     b
-        jr      z,gnd_last              ; a single row needs no stepping
-gnd_rows:
-        ld      (hl),d
-        rlc     d
+        srl     b
+        jr      nc,gnd_pairs
+        ld      (hl),d                  ; odd row first, then swap the phases
         inc     h
-        djnz    gnd_rows
-gnd_last:
+        ld      a,d
+        ld      d,e
+        ld      e,a
+gnd_pairs:
+        ld      a,b
+        or      a
+        jr      z,gnd_cellend
+gnd_pair:
         ld      (hl),d
-        rlc     d
+        inc     h
+        ld      (hl),e
+        inc     h
+        djnz    gnd_pair
+gnd_cellend:
         ld      a,c
         or      a
-        jr      nz,gnd_cell
+        jr      z,gnd_next
+        ;
+        ; The row stores walked the high byte off the end of the cell, so the
+        ; move to the next one is the same fixup down_hl does at a boundary.
+        ;
+        ld      a,l
+        add     a,$20
+        ld      l,a
+        jr      c,gnd_cell
+        ld      a,h
+        sub     $08
+        ld      h,a
+        jr      gnd_cell
 
 gnd_next:
         ld      de,8

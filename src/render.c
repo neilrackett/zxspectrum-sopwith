@@ -135,11 +135,7 @@ static void minimap_rebuild(void)
 
 void puttext(uint8_t cx, uint8_t cy, const char *s)
 {
-    while (*s != '\0') {
-        gfx_char(cx, cy, (uint8_t)*s);
-        cx++;
-        s++;
-    }
+    gfx_text(cx, cy, s);
 }
 
 /*
@@ -151,13 +147,13 @@ void puttext(uint8_t cx, uint8_t cy, const char *s)
 void putnum(uint8_t cx, uint8_t cy, int16_t v, uint8_t width)
 {
     static const int16_t pow10[5] = { 10000, 1000, 100, 10, 1 };
-    char buf[7];
-    uint8_t n = 0;
-    uint8_t p;
+    char digits[7];
+    char buf[13];
+    uint8_t n = 0, d = 0, p;
     bool_t started = FALSE;
 
     if (v < 0) {
-        buf[n++] = '-';
+        digits[d++] = '-';
         v = -v;
     }
 
@@ -170,18 +166,22 @@ void putnum(uint8_t cx, uint8_t cy, int16_t v, uint8_t width)
             digit++;
         }
         if (digit != 0 || started || p == 4) {
-            buf[n++] = (char)('0' + digit);
+            digits[d++] = (char)('0' + digit);
             started = TRUE;
         }
     }
 
-    while (width > n) {
-        gfx_char(cx++, cy, ' ');
+    /* Padded and assembled first, so the whole field is one call */
+    while (width > d) {
+        buf[n++] = ' ';
         width--;
     }
-    for (p = 0; p < n; p++) {
-        gfx_char(cx++, cy, (uint8_t)buf[p]);
+    for (p = 0; p < d; p++) {
+        buf[n++] = digits[p];
     }
+    buf[n] = '\0';
+
+    gfx_text(cx, cy, buf);
 }
 
 /* --- status bar ------------------------------------------------------- */
