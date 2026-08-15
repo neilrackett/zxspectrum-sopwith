@@ -169,6 +169,26 @@ screen in flat white glares on a television, and the dither reads as ground.
 The surface line itself is drawn solid through the dither, so the horizon
 stays crisp.
 
+### The snapshot's stack
+
+A `.sna` has nowhere to record the program counter, so it is pushed onto the
+stack and the loader pops it back off. appmake chooses that stack itself, and
+chooses it a few hundred bytes above the load address - which, for a program
+loading as low as this one does, is inside its own code. Two bytes go to the
+pushed PC, and the startup pushes IY and HL before it relocates the stack,
+taking two more.
+
+Four bytes of the arithmetic library, gone before the first instruction runs.
+Nothing fails where it happened: the game loads, draws, flies, and resets the
+moment it needs to multiply. The tape build is unaffected, because BASIC
+leaves the stack high, so the two builds disagree and only the snapshot is
+broken - which is a long way from where anyone would look.
+
+`--sna-sp` is meant to control this and does not, so
+[tools/snafix.py](tools/snafix.py) rewrites the header after the fact: the PC
+goes somewhere harmless, the header points at it, and the bytes appmake
+trampled are restored from the linked binary.
+
 ### Interrupts
 
 The game runs with interrupts disabled from the first instruction to the last,

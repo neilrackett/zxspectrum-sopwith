@@ -52,7 +52,16 @@ ORG := 23760
 # Where the stack starts, just below the back buffer that gfx.asm nails to the
 # top of memory. checkfit.py is given both and fails the build if the
 # variables have grown up into either.
-STACK := 0xE7F0
+#
+# The snapshot needs the same address, for a different reason. Left to itself
+# appmake puts the .sna's stack a few hundred bytes above the load address -
+# inside the code - and the startup pushes IY and HL before it relocates the
+# stack, so four bytes of the arithmetic library are gone before the game
+# starts and it resets the first time it multiplies. --sna-sp is meant to
+# control that and does not, so snafix.py rewrites the header afterwards. The
+# tape build never suffered, because BASIC leaves the stack high.
+# $E7F0, as a decimal because appmake wants one
+STACK := 59376
 
 # zsdcc rather than sccz80: slower to compile, markedly better code, which
 # tells on a game moving fifty objects and drawing forty sprites ten times a
@@ -109,6 +118,8 @@ sna: $(GEN) | $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(SRCS) -o $(BUILD_DIR)/$(TARGET) -create-app -Cz"--sna"
 	@python3 $(TOOLS_DIR)/checkfit.py $(BUILD_DIR)/$(TARGET).map \
 		$(SRC_DIR)/gfx.asm $(STACK)
+	@python3 $(TOOLS_DIR)/snafix.py $(BUILD_DIR)/$(TARGET).sna \
+		$(BUILD_DIR)/$(TARGET)_CODE.bin $(ORG) $(STACK)
 
 ## Snapshot in .z80 form, via snapconv from fuse-emulator-utils
 z80: sna
