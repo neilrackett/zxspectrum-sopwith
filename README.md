@@ -171,24 +171,33 @@ stays crisp.
 
 ### Interrupts
 
-The ROM's interrupt handler is what counts frames here, and it reaches the
-system variables through IY while it scans the keyboard. That makes the choice
-of compiler library a correctness question rather than a preference: z88dk's
-`sdcc_iy` uses IY as its frame pointer, and its startup code disables
-interrupts and never turns them back on, precisely because the two cannot
-coexist. Let one through and the ROM writes its keyboard state to wherever the
-compiler last left IY.
+The game runs with interrupts disabled from the first instruction to the last,
+and it took two wrong answers to get there.
 
-This was built against `sdcc_iy` first, and it did not fail in any way that
-pointed at the cause: it ran, it drew, and then it reset the machine when a
-key was held down long enough to provoke a full scan - because holding a key
-is what makes the ROM write the most. The fix is `sdcc_ix`, which exists for
-this reason and leaves IY alone. It costs 525 bytes, which is most of what the
-stack used to have spare.
+The 48K ROM's interrupt handler reaches the system variables through IY while
+it scans the keyboard, so anything that lets it run has to hold IY at `$5C3A`
+for the whole life of the program. z88dk's startup code disables interrupts
+and never restores them, precisely because its compiler wants IY for a frame
+pointer. This first ran with an `EI` hidden in the buffer-clearing routine,
+which borrows the stack pointer and was switching interrupts back on when it
+finished. The ROM then wrote its keyboard state to wherever the compiler had
+last left IY - and only while a key was held, so the machine reset when you
+pressed fire and nothing pointed at why.
 
-IY is set explicitly at startup rather than inherited. Loading from tape it
-would arrive correct, because BASIC leaves it that way, but a snapshot starts
-with whatever was in the register when the snapshot was cut.
+The apparent fix was `sdcc_ix`, the library variant that exists for exactly
+this case. It is not one: the linked binary still contains three dozen
+`ld iy,nn` and, conclusively, seven `add iy,sp`, which is frame pointer setup.
+All it changed was which memory got corrupted, so the reset became a freeze.
+
+Nothing actually wanted the interrupt. The keyboard is read directly, and the
+frame counter it maintained was only used to hold the game to ten frames a
+second - which it never reaches, because clearing the buffer, drawing the
+ground and the status bar and copying the frame come to some three hundred
+thousand T states before a single object has moved. The cap was unreachable,
+so it is gone, and with it the only reason to run an interrupt at all. If the
+drawing is ever made fast enough to need a cap again, it comes back as an
+`IM 2` handler of the game's own - a vector table and a counter - and not as
+the ROM's.
 
 ### Colour
 

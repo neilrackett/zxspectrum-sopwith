@@ -15,14 +15,19 @@
 #include "gfx.h"
 
 /*
- * The ROM's fifty hertz frame counter, which the interrupt keeps ticking
- * whatever the game is doing. Five of its ticks are the ten frames a second
- * the original runs at; when a frame overruns, the next one starts at once
- * rather than trying to make the time back.
+ * There is no frame timer. The original holds itself to ten frames a second
+ * against one, and this used the ROM's fifty hertz counter for the same job -
+ * but that counter is only maintained by the ROM's interrupt handler, and
+ * that handler cannot be allowed to run here. See sys_init in keys.asm.
+ *
+ * Nothing is lost by dropping the cap. Clearing the buffer, drawing the
+ * ground, the status bar and copying the frame to the screen come to about
+ * three hundred thousand T states before a single object has moved, so the
+ * frame cannot finish inside a tenth of a second whatever is on screen: the
+ * limit this loop enforced was never once reached. If the drawing is ever
+ * made fast enough to reach it, the cap comes back as an IM 2 handler of our
+ * own rather than the ROM's.
  */
-#define FRAMES (*(volatile uint16_t *)0x5C78)
-
-#define TICKS_PER_FRAME (50 / FPS)
 
 static void titlescreen(void)
 {
@@ -84,8 +89,6 @@ static void titlescreen(void)
 
 int main(void)
 {
-    uint16_t nexttic;
-
     /*
      * Set explicitly rather than left to the startup code to zero: a tape
      * loads into whatever the previous program left behind, and a wrong play
@@ -112,28 +115,12 @@ int main(void)
 
         swinitlevel();
         restart_flag = FALSE;
-        nexttic = FRAMES + TICKS_PER_FRAME;
 
         while (!restart_flag) {
             swmove();
             swdisp();
             swcollsn();
             sfx_frame();
-
-            /*
-             * Hold the original's ten frames a second where the machine can
-             * manage it. A frame that overran has already spent its budget,
-             * so the clock is reset rather than the loop hurrying to catch up
-             * and running the flight model twice as fast for a moment.
-             */
-            if ((int16_t)(FRAMES - nexttic) >= 0) {
-                nexttic = FRAMES + TICKS_PER_FRAME;
-            } else {
-                while ((int16_t)(FRAMES - nexttic) < 0) {
-                    ;
-                }
-                nexttic += TICKS_PER_FRAME;
-            }
         }
     }
 }

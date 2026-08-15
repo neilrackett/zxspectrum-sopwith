@@ -18,23 +18,26 @@
 ; ---------------------------------------------------------------------------
 ; void sys_init(void)
 ;
-; The startup code disables interrupts and never turns them back on, so this
-; does it, and sets IY on the way.
+; The game runs with interrupts off, from here to the end.
 ;
-; The 48K ROM's interrupt handler is what counts frames for us, and its
-; keyboard scan reaches the system variables through IY. The game is compiled
-; against the library variant that leaves IY alone for exactly that reason,
-; but a snapshot starts with whatever the register happened to contain rather
-; than what BASIC would have left there, so it is set here rather than
-; assumed. Getting this wrong does not fail cleanly: the ROM simply writes its
-; keyboard state wherever IY points, and the machine resets on the first key
-; that provokes enough of a scan.
+; The 48K ROM's handler reaches the system variables through IY while it scans
+; the keyboard, so letting it run means holding IY at $5C3A for the whole life
+; of the program. No C compiler on this toolchain will do that: the linked
+; binary contains three dozen `ld iy,nn` and seven `add iy,sp`, the latter
+; being frame pointer setup, and choosing the library variant that supposedly
+; leaves IY free changes none of it. The handler then writes its keyboard
+; state wherever IY happens to point, which corrupts whatever is there - and
+; it corrupts it only while a key is held, so it looks like a bug in whatever
+; that key does.
+;
+; Nothing else wanted the interrupt. The keyboard is read directly, the frame
+; counter it maintained was only ever used to hold the game to ten frames a
+; second, and the game does not reach ten. If it ever does, the answer is an
+; IM 2 handler of our own - a 257 byte vector table and a counter - not this
+; one back again.
 ; ---------------------------------------------------------------------------
 _sys_init:
         di
-        ld      iy,$5C3A
-        im      1
-        ei
         ret
 
 ; ---------------------------------------------------------------------------

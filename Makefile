@@ -61,7 +61,14 @@ STACK := 0xE7F0
 # The game never calls printf or malloc, and saying so drops the terminal
 # driver, the file descriptor table and both heaps: about three kilobytes
 # that would otherwise be linked in on the strength of the default startup.
-CFLAGS := +zx -vn -SO3 -clib=sdcc_ix -m -startup=31 --opt-code-size \
+#
+# sdcc_iy rather than sdcc_ix. The two differ in which index register the
+# compiler keeps its frame pointer in, and sdcc_ix is the one to reach for
+# when the ROM's interrupt handler has to run, since that needs IY held at
+# $5C3A throughout. It does not help: the linked binary is full of writes to
+# IY either way. The game runs with interrupts off instead, which makes the
+# question moot and sdcc_iy 525 bytes smaller.
+CFLAGS := +zx -vn -SO3 -clib=sdcc_iy -m -startup=31 --opt-code-size \
 	--max-allocs-per-node200000 \
 	-pragma-define:CRT_ENABLE_STDIO=0 \
 	-pragma-define:CLIB_MALLOC_HEAP_SIZE=0 \

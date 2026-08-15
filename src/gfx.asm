@@ -97,7 +97,9 @@ down_hl:
 ;
 ; Blank the buffer from `offset` to the end. Pushing zeroes clears two bytes
 ; per eleven cycles, twice what any move instruction manages, and is worth
-; borrowing the stack pointer for.
+; borrowing the stack pointer for. The DI is belt and braces - the game runs
+; with interrupts off throughout - and there is deliberately no EI to match
+; it, because switching them back on is how the ROM handler used to get in.
 ; ---------------------------------------------------------------------------
 _gfx_clear:
         ld      hl,2
@@ -147,7 +149,6 @@ clr_loop:
         push    hl
         djnz    clr_loop
         ld      sp,(gfx_sp)
-        ei
         ret
 
 ; ---------------------------------------------------------------------------
