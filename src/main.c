@@ -37,7 +37,7 @@ static void titlescreen(void)
     setattrs_title();
     gfx_clear(0);
 
-    puttext(7, 1, "Z X   S O P W I T H");
+    puttext(6, 1, "Z X   S O P W I T H");
 
     /*
      * A dogfight across the top, the way the original dresses its title
