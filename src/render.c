@@ -25,6 +25,9 @@
 #define ATTR_PLAY   0x47                /* bright white, the play field     */
 #define ATTR_STATUS 0x45                /* bright cyan, the instruments     */
 #define ATTR_TITLE  0x46                /* bright yellow, the name and menu */
+
+/* Character rows the play field owns; the status bar has the other three */
+#define ATTR_PLAY_ROWS (24 - 3)
 #define ATTR_KEYS   0x45                /* bright cyan, the control list    */
 #define ATTR_CREDIT 0x07                /* plain white reads as grey        */
 
@@ -228,14 +231,42 @@ static void dispstatus(void)
     }
 }
 
+/*
+ * Colour the cells an object covers. Sprites are not character aligned, so a
+ * 16 pixel sprite reaches into three columns as often as two, and the block
+ * has to cover wherever it actually landed.
+ */
+static void attr_object(int16_t sx, int16_t sy, const sprite_t *sym, uint8_t a)
+{
+    int16_t x0 = sx >> 3;
+    int16_t x1 = (sx + sym->w - 1) >> 3;
+    int16_t y0 = sy >> 3;
+    int16_t y1 = (sy + sym->h - 1) >> 3;
+
+    x0 = clamp_min(x0, 0);
+    y0 = clamp_min(y0, 0);
+    x1 = clamp_max(x1, 31);
+    y1 = clamp_max(y1, ATTR_PLAY_ROWS - 1);
+
+    if (x1 < x0 || y1 < y0) {
+        return;
+    }
+    gfx_attr(x0, y0, x1 - x0 + 1, y1 - y0 + 1, a);
+}
+
 /* --- the frame -------------------------------------------------------- */
 
 /*
- * Colour is one attribute per character row, which is all the play field can
- * use: it scrolls, so a boundary anywhere inside it would have objects walking
- * across it. The title screen does not scroll and its text sits at known rows,
- * so it gets a layout of its own rather than inheriting the status bar's band
- * across whatever happens to be at the bottom.
+ * The status bar and the title screen colour by character row, which is all a
+ * fixed layout needs. The play field cannot: it scrolls, so any boundary drawn
+ * into it would have objects walking across it. Instead its attributes are
+ * repainted with the background every frame and each plane and building then
+ * stamps its own cells, so the two sides are told apart by colour.
+ *
+ * Whatever else falls in those cells takes the colour too - the ground under a
+ * hangar, a bullet passing a wingtip. That is the Spectrum's bargain and it is
+ * worth taking here, because without it there is no way at all to see whose
+ * buildings you are bombing.
  */
 static const uint8_t attr_play[24] = {
     ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,   ATTR_PLAY,
@@ -300,6 +331,7 @@ void swdisp(void)
      * touched has to be blanked.
      */
     gfx_clear(lastoffset);
+    gfx_attrfill(ATTR_PLAY);
 
     displx = clamp_range(0, consoleplayer->x - SCR_CENTR,
                          WORLD_W - SCR_W - 1);
@@ -330,6 +362,14 @@ void swdisp(void)
                 toprow = 0;
             } else if (sy < toprow) {
                 toprow = (uint8_t)sy;
+            }
+
+            /* Only the things that belong to a side are worth colouring;
+               bullets, debris and the animals stay the background colour */
+            if (ob->type == TARGET || ob->type == PLANE) {
+                attr_object(sx, sy, ob->sym,
+                            ob->faction == FACTION_PLAYER
+                                ? ATTR_MINE : ATTR_THEIRS);
             }
         }
     }

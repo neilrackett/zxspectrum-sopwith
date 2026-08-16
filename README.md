@@ -221,10 +221,22 @@ the ROM's.
 
 ### Colour
 
-The play field scrolls, so there is nowhere a colour boundary could sit
-without objects walking across it. The play area is one ink throughout and the
-status bar another, colour clash is structurally impossible, and the attribute
-file is written once when a level starts rather than every frame.
+Planes and buildings are **cyan if they are yours and magenta if they are
+not**, the pairing the CGA original used. Without it there is no way to tell
+whose hangar you are about to bomb, which matters more than the cost.
+
+The cost is colour clash, and it is accepted deliberately. Colour on this
+machine is one ink per 8x8 cell, and sprites are not character aligned, so a
+building tints the ground beneath it and a bullet crossing a wingtip turns
+that colour for as long as it is there. The alternative - one ink for the
+whole field - is what this did first, and it looked tidy and played worse.
+
+So the play field's attributes are repainted with the background every frame
+and each plane and building then stamps its own cells. That is 672 bytes a
+frame, filled by pushing rather than storing for the same reason the back
+buffer is, and it costs about four per cent of the frame. The status bar and
+the title screen do not scroll, so they still colour by character row and are
+written once.
 
 ### Arithmetic
 

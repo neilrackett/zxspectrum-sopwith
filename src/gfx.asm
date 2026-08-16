@@ -35,6 +35,8 @@
         PUBLIC  _gfx_ground
         PUBLIC  _gfx_blitmap
         PUBLIC  _gfx_border
+        PUBLIC  _gfx_attr
+        PUBLIC  _gfx_attrfill
         PUBLIC  _gnd_top
 
 defc BUF      = $E800
@@ -614,6 +616,111 @@ txt_row:
         jr      txt_char
 
 ; ---------------------------------------------------------------------------
+; void gfx_attrfill(uint16_t a)
+;
+; Repaint the play field's attributes, which are 672 bytes and contiguous, so
+; the same trick that blanks the back buffer works here: pushing fills two
+; bytes per eleven cycles where a store and a pointer bump take twenty nine.
+; This runs every frame, so the difference is worth the borrowed stack.
+; ---------------------------------------------------------------------------
+_gfx_attrfill:
+        ld      hl,2
+        add     hl,sp
+        ld      a,(hl)
+        ld      h,a
+        ld      l,a                     ; both halves of the word
+        ld      (gfx_sp),sp
+        di
+        ld      sp,$5800 + (32 * 21)
+        ld      b,21                    ; 336 words, sixteen at a time
+atf_loop:
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        push    hl
+        djnz    atf_loop
+        ld      sp,(gfx_sp)
+        ret
+
+; ---------------------------------------------------------------------------
+; void gfx_attr(uint16_t cx, uint16_t cy, uint16_t w, uint16_t h, uint16_t a)
+;
+; Paint a block of the attribute file. The play field is repainted with the
+; background colour each frame and every plane and building then stamps its
+; own cells, which is what gives the two sides their colours - at the price of
+; whatever else shares those cells taking them too.
+;
+; The caller clips; this only guards the edges of the file itself.
+; ---------------------------------------------------------------------------
+_gfx_attr:
+        ld      hl,2
+        add     hl,sp
+        ld      de,att_cx
+        ld      bc,10
+        ldir
+
+        ld      a,(att_cx)
+        cp      32
+        ret     nc
+        ld      a,(att_cy)
+        cp      24
+        ret     nc
+
+        ; $5800 + cy * 32 + cx
+        ld      l,a
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      a,(att_cx)
+        ld      e,a
+        ld      d,0
+        add     hl,de
+        ld      de,$5800
+        add     hl,de
+
+        ld      a,(att_h)
+        or      a
+        ret     z
+        ld      b,a
+        ld      a,(att_a)
+        ld      c,a
+att_row:
+        push    hl
+        ld      a,(att_w)
+        or      a
+        jr      z,att_next
+att_col:
+        ld      (hl),c
+        inc     hl
+        dec     a
+        jr      nz,att_col
+att_next:
+        pop     hl
+        ld      a,l                     ; down one character row
+        add     a,32
+        ld      l,a
+        jr      nc,att_norm
+        inc     h
+att_norm:
+        djnz    att_row
+        ret
+
+; ---------------------------------------------------------------------------
 ; void gfx_border(uint16_t colour)
 ; ---------------------------------------------------------------------------
 _gfx_border:
@@ -955,6 +1062,12 @@ spr_addr:       defs 2
 
 gnd_col:        defs 1
 gnd_pat:        defs 1
+
+att_cx:         defs 2
+att_cy:         defs 2
+att_w:          defs 2
+att_h:          defs 2
+att_a:          defs 2
 gnd_max:        defs 1
 gnd_min:        defs 1
 

@@ -13,6 +13,7 @@
 
 #include "sopwith.h"
 #include "gfx.h"
+#include "render.h"
 
 /*
  * There is no frame timer. The original holds itself to ten frames a second
@@ -46,6 +47,8 @@ static void titlescreen(void)
      */
     gfx_sprite(20, 24, spr_plane[2].data, spr_plane[2].h);
     gfx_sprite(212, 24, spr_plane[16 + 6].data, spr_plane[16 + 6].h);
+    gfx_attr(2, 3, 3, 2, ATTR_MINE);    /* so the colours are learned here, */
+    gfx_attr(26, 3, 3, 2, ATTR_THEIRS); /* before they matter               */
     gfx_hline(46);
 
     puttext(1, 7,  "Q  PULL UP     P  THROTTLE UP");
