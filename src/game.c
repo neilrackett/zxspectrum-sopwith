@@ -264,7 +264,6 @@ void initshot(obj_t *obo, obj_t *targ)
     ob->xf = obo->xf;
     ob->yf = obo->yf;
     ob->life = BULLIFE;
-    ob->owner = obo;
     ob->faction = obo->faction;
     ob->sym = NULL;                     /* a bullet is one pixel */
 
@@ -307,7 +306,6 @@ void initbomb(obj_t *obo)
     ob->x = obo->x + ((COS(angle) * 10) >> 8) + 4;
     ob->y = obo->y + ((SIN(angle) * 10) >> 8) - 4;
     ob->life = BOMBLIFE;
-    ob->owner = obo;
     ob->faction = obo->faction;
     ob->sym = &spr_bomb[0];
 
@@ -377,7 +375,6 @@ void initexpl(obj_t *obo, bool_t small)
             ob->dy = -FX(1) * gminspeed;
         }
 
-        ob->owner = obo;
         ob->faction = obo->faction;
         ob->sym = &spr_debris[ob->orient];
 
@@ -399,7 +396,7 @@ void initsmok(obj_t *obo)
     ob->dx = obo->dx;
     ob->dy = obo->dy;
     ob->life = SMOKELIFE;
-    ob->owner = obo;
+    ob->target = obo;                   /* smoke remembers its plane here */
     ob->faction = obo->faction;
     ob->sym = NULL;
 }
@@ -737,7 +734,7 @@ static bool_t moveexpl(obj_t *ob)
 
 static bool_t movesmok(obj_t *ob)
 {
-    uint8_t planestate = ob->owner->state;
+    uint8_t planestate = ob->target->state;
 
     ob->life--;
     if (ob->life <= 0

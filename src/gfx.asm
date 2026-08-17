@@ -36,7 +36,7 @@
         PUBLIC  _gfx_blitmap
         PUBLIC  _gfx_border
         PUBLIC  _gfx_attr
-        PUBLIC  _gfx_attrfill
+        PUBLIC  _gfx_attrrow
         PUBLIC  _gnd_top
 
 defc BUF      = $E800
@@ -616,42 +616,41 @@ txt_row:
         jr      txt_char
 
 ; ---------------------------------------------------------------------------
-; void gfx_attrfill(uint16_t a)
+; void gfx_attrrow(uint16_t row, const uint8_t *src)
 ;
-; Repaint the play field's attributes, which are 672 bytes and contiguous, so
-; the same trick that blanks the back buffer works here: pushing fills two
-; bytes per eleven cycles where a store and a pointer bump take twenty nine.
-; This runs every frame, so the difference is worth the borrowed stack.
+; Put 32 prepared attribute bytes into one character row.
+;
+; The attribute file is the one thing on screen that is not double buffered -
+; there is no memory left to buffer it with - so the ULA reads it while it is
+; being written. Blanking a row and then stamping colour back into it makes
+; every coloured cell flash white for however much of the frame separates the
+; two, which reads as a hard flicker. So the row arrives already correct and
+; each cell is written exactly once, and the worst the ULA can catch is the
+; boundary between two frames' worth of colour.
 ; ---------------------------------------------------------------------------
-_gfx_attrfill:
+_gfx_attrrow:
         ld      hl,2
         add     hl,sp
-        ld      a,(hl)
-        ld      h,a
-        ld      l,a                     ; both halves of the word
-        ld      (gfx_sp),sp
-        di
-        ld      sp,$5800 + (32 * 21)
-        ld      b,21                    ; 336 words, sixteen at a time
-atf_loop:
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        push    hl
-        djnz    atf_loop
-        ld      sp,(gfx_sp)
+        ld      a,(hl)                  ; row
+        inc     hl
+        inc     hl
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)                  ; DE = the prepared bytes
+        cp      24
+        ret     nc
+        ld      l,a                     ; $5800 + row * 32
+        ld      h,0
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        add     hl,hl
+        ld      bc,$5800
+        add     hl,bc
+        ex      de,hl
+        ld      bc,32
+        ldir
         ret
 
 ; ---------------------------------------------------------------------------

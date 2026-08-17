@@ -22,7 +22,7 @@ static const uint8_t pixel_data[2] = { 0x80, 0x00 };
 #define SYM_H(ob)    ((ob)->sym == NULL ? 1 : (ob)->sym->h)
 #define SYM_DATA(ob) ((ob)->sym == NULL ? pixel_data : (ob)->sym->data)
 
-#define MAX_KILLS 24
+#define MAX_KILLS 16
 
 static obj_t *killed[MAX_KILLS], *killer[MAX_KILLS];
 static uint8_t killptr;

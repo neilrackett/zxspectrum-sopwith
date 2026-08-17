@@ -182,8 +182,12 @@ typedef struct {
 typedef struct obj {
     struct obj *next, *prev;            /* creation order                 */
     struct obj *xnext, *xprev;          /* sorted by X, for collisions    */
-    struct obj *owner;
-    struct obj *target;                 /* what a computer plane is after */
+    /*
+     * What a computer plane is chasing - and, for a puff of smoke, the plane
+     * it came off, since smoke has no use for a target and a second pointer
+     * on every object costs 128 bytes there is nowhere to find.
+     */
+    struct obj *target;
     const sprite_t *sym;
     const orig_ob_t *orig;
 

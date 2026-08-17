@@ -232,9 +232,27 @@ static void dispstatus(void)
 }
 
 /*
- * Colour the cells an object covers. Sprites are not character aligned, so a
- * 16 pixel sprite reaches into three columns as often as two, and the block
- * has to cover wherever it actually landed.
+ * Coloured blocks are collected while the frame is drawn and painted
+ * afterwards, a row at a time, so that no cell is ever written twice. See
+ * attr_paint below for why that matters.
+ */
+#define MAX_ARECTS 12
+
+static uint8_t  arect[MAX_ARECTS][5];   /* x0, y0, x1, y1, attribute */
+static uint8_t  narects;
+
+/*
+ * Which rows hold colour, this frame and last. A bitmask would be tidier but
+ * twenty one rows needs a long, and a shift by a variable is a library call
+ * on this compiler - dear in cycles and dearer in the bytes there is no room
+ * for. A flag per row costs 42 bytes of memory and nothing else.
+ */
+static uint8_t  arows[ATTR_PLAY_ROWS], arows_last[ATTR_PLAY_ROWS];
+
+/*
+ * Note the cells an object covers. Sprites are not character aligned, so a 16
+ * pixel sprite reaches into three columns as often as two, and the block has
+ * to cover wherever it actually landed.
  */
 static void attr_object(int16_t sx, int16_t sy, const sprite_t *sym, uint8_t a)
 {
@@ -242,16 +260,63 @@ static void attr_object(int16_t sx, int16_t sy, const sprite_t *sym, uint8_t a)
     int16_t x1 = (sx + sym->w - 1) >> 3;
     int16_t y0 = sy >> 3;
     int16_t y1 = (sy + sym->h - 1) >> 3;
+    uint8_t y;
 
     x0 = clamp_min(x0, 0);
     y0 = clamp_min(y0, 0);
     x1 = clamp_max(x1, 31);
     y1 = clamp_max(y1, ATTR_PLAY_ROWS - 1);
 
-    if (x1 < x0 || y1 < y0) {
+    if (x1 < x0 || y1 < y0 || narects >= MAX_ARECTS) {
         return;
     }
-    gfx_attr(x0, y0, x1 - x0 + 1, y1 - y0 + 1, a);
+
+    arect[narects][0] = (uint8_t)x0;
+    arect[narects][1] = (uint8_t)y0;
+    arect[narects][2] = (uint8_t)x1;
+    arect[narects][3] = (uint8_t)y1;
+    arect[narects][4] = a;
+    narects++;
+
+    for (y = (uint8_t)y0; y <= (uint8_t)y1; y++) {
+        arows[y] = 1;
+    }
+}
+
+/*
+ * Paint the attribute file. Only the rows holding colour now, or holding it
+ * last frame and needing it taken away again, are touched at all - which is
+ * usually five or six of the twenty one, the rest being open sky that has
+ * been the background colour since the level started.
+ *
+ * Each row is prepared complete in a scratch buffer and then written once.
+ * Writing the screen's own attributes twice - blank, then colour - is what
+ * made this flicker: nothing double buffers the attribute file, so the ULA
+ * reads it mid-repaint and catches the blank.
+ */
+static void attr_paint(void)
+{
+    static uint8_t row[32];
+    uint8_t y, i, r;
+
+    for (y = 0; y < ATTR_PLAY_ROWS; y++) {
+        if (!arows[y] && !arows_last[y]) {
+            continue;
+        }
+
+        for (i = 0; i < 32; i++) {
+            row[i] = ATTR_PLAY;
+        }
+        for (r = 0; r < narects; r++) {
+            if (y >= arect[r][1] && y <= arect[r][3]) {
+                for (i = arect[r][0]; i <= arect[r][2]; i++) {
+                    row[i] = arect[r][4];
+                }
+            }
+        }
+        gfx_attrrow(y, row);
+        arows_last[y] = arows[y];
+    }
 }
 
 /* --- the frame -------------------------------------------------------- */
@@ -312,7 +377,13 @@ void setattrs_title(void)
 
 void initdisp(void)
 {
+    uint8_t i;
+
     minimap_invalidate();
+    narects = 0;
+    for (i = 0; i < ATTR_PLAY_ROWS; i++) {
+        arows[i] = arows_last[i] = 0;
+    }
     setattrs();
     lastoffset = 0;
     gfx_clear(0);
@@ -324,6 +395,7 @@ void swdisp(void)
     obj_t *ob;
     int16_t sx, sy;
     uint8_t toprow = 191;
+    uint8_t i;
     uint16_t offset;
 
     /*
@@ -331,7 +403,10 @@ void swdisp(void)
      * touched has to be blanked.
      */
     gfx_clear(lastoffset);
-    gfx_attrfill(ATTR_PLAY);
+    narects = 0;
+    for (i = 0; i < ATTR_PLAY_ROWS; i++) {
+        arows[i] = 0;
+    }
 
     displx = clamp_range(0, consoleplayer->x - SCR_CENTR,
                          WORLD_W - SCR_W - 1);
@@ -379,6 +454,7 @@ void swdisp(void)
         toprow = 191 - gnd_top;
     }
 
+    attr_paint();
     dispstatus();
 
     if (consoleplayer->endsts != PLAYING) {

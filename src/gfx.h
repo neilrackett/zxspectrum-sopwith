@@ -24,7 +24,7 @@ void gfx_hline(uint16_t row);
 void gfx_ground(const uint8_t *heights);
 void gfx_border(uint16_t colour);
 void gfx_attr(uint16_t cx, uint16_t cy, uint16_t w, uint16_t h, uint16_t a);
-void gfx_attrfill(uint16_t a);
+void gfx_attrrow(uint16_t row, const uint8_t *src);
 void gfx_blitmap(const uint8_t *src, uint16_t row, uint16_t rows,
                  uint16_t col, uint16_t bytes);
 
