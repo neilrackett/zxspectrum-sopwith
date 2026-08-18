@@ -107,18 +107,27 @@ uint16_t getgamekeys(void)
     return key;
 }
 
+/*
+ * Wait for the title screen's own inputs to be let go, so that the key which
+ * chose a game is not read again as the first frame's controls.
+ *
+ * Only N, E, C and fire are waited on, and deliberately so. Waiting for the
+ * whole keyboard and all four stick directions to read clear sounds like the
+ * safer thing and is not: a Kempston port that reports a steady non-zero value
+ * would hold the game on its title screen for ever, with no way out, and ports
+ * that do exactly that are real. Under md-speccy the Atari ST's IKBD is put in
+ * joystick event reporting mode, which makes the mouse in port 0 report as
+ * joystick 0 - and a mouse sitting still holds its quadrature lines in a fixed
+ * pattern, so the port reads a constant direction that never clears. The
+ * floating-port test in joy_read does not catch it, that only rejects readings
+ * with the top three bits set. Directions were never a reason to hold the menu
+ * anyway; nothing below acts on them.
+ */
 void waitnokey(void)
 {
-    uint8_t i, any;
-
     do {
         key_read(rows);
-        any = 0;
-        for (i = 0; i < 8; i++) {
-            any |= rows[i];
-        }
-        any |= (uint8_t)joy_read();
-    } while (any);
+    } while (down(K_N) || down(K_E) || down(K_C) || (joy_read() & JOY_FIRE));
 }
 
 /*
